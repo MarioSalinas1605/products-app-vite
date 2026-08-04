@@ -1,0 +1,36 @@
+# Render Blueprint — deploys this repo as a static site.
+# Docs: https://render.com/docs/blueprint-spec
+
+services:
+  # A static site on Render is a web service with the "static" runtime: Render runs
+  # the build command, then serves the resulting directory from its CDN. There is no
+  # Node process running in production — just files.
+  - type: web
+    runtime: static
+    name: products-web
+
+    # `npm ci` installs exactly what package-lock.json pins (reproducible builds);
+    # `npm run build` is Vite's production build.
+    buildCommand: npm ci && npm run build
+
+    # Vite writes its output here.
+    staticPublishPath: ./dist
+
+    envVars:
+      # The absolute base URL of the deployed API, including the /api suffix,
+      # e.g. https://products-api.onrender.com/api
+      #
+      # sync: false means the value is NOT stored in this file — Render prompts for it
+      # when the Blueprint is first created, and you manage it in the dashboard after.
+      # Remember: Vite inlines VITE_* vars at build time, so changing this value
+      # requires a redeploy to take effect.
+      - key: VITE_API_URL
+        sync: false
+
+    routes:
+      # SPA fallback: serve index.html for any path that isn't a real file, so deep
+      # links and refreshes don't 404. (This app has no router today, but the rule is
+      # what makes a static site behave like an app rather than a folder of files.)
+      - type: rewrite
+        source: /*
+        destination: /index.html
