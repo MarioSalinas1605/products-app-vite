@@ -8,15 +8,18 @@ The other half — the Express + Postgres API — lives in `~/projects/products-
 
 ## How the pieces fit together
 
-Development (Vite proxies, so the browser only ever talks to one origin):
+The browser calls the REST API directly — there is no dev proxy, so dev and
+production have the same shape and only the base URL differs.
+
+Development (Vite serves the app; fetches go straight to the API on another port):
 
 ```
-  Browser                Vite dev server           Express API            Postgres
-  :5173                  :5173                     :3000
-  ┌──────────┐  fetch    ┌──────────────┐  proxy   ┌───────────┐   SQL   ┌────────┐
-  │ React app│──/api/──▶ │ /api/* → :3000│────────▶ │ /api/...  │───────▶ │products│
-  └──────────┘           └──────────────┘          └───────────┘         └────────┘
-                          same origin → no CORS
+  Browser                                          Express API            Postgres
+  :5173          fetch http://localhost:3000/api    :3000
+  ┌──────────┐ ──────────────────────────────────▶ ┌───────────┐   SQL   ┌────────┐
+  │ React app│                                     │ /api/...  │───────▶ │products│
+  └──────────┘        cross-origin → API sends     └───────────┘         └────────┘
+                          CORS headers
 ```
 
 Production (static files on a CDN, API on its own host):
@@ -38,7 +41,9 @@ npm run dev          # http://localhost:5173
 
 The app needs the API running on **http://localhost:3000** — start
 `~/projects/products-backend` first, or every request will fail (and you'll see
-the error in the red banner, which is intentional).
+the error in the red banner, which is intentional). Because the calls are
+cross-origin, the backend must also allow this origin: `CORS_ORIGIN=*` (the
+default in its `.env.example`) or `CORS_ORIGIN=http://localhost:5173`.
 
 Other scripts:
 
@@ -78,19 +83,19 @@ Errors come back in two shapes, and `src/api.js` turns both into a thrown
 - `400 { "errors": ["name is required", "price must be a number"] }` — validation
 - `{ "error": "Product not found" }` — everything else
 
-## `VITE_API_URL` — the genuinely confusing part
+## `VITE_API_URL`
 
-Two environments, two completely different ways of reaching the same API.
+One way of reaching the API in both environments — a direct, absolute, cross-origin
+request. Only the base URL changes.
 
-**Dev.** Leave `VITE_API_URL` unset. `src/api.js` falls back to the relative path
-`/api`, so the browser sends requests to the Vite dev server, and Vite forwards
-them server-side to `http://localhost:3000` (see `vite.config.js`). The browser
-thinks everything is same-origin, so CORS never comes up.
+**Dev.** Leave `VITE_API_URL` unset. `src/api.js` falls back to
+`http://localhost:3000/api`. Set it only if your local API listens elsewhere.
 
-**Production.** There is no Vite server — `dist/` is just static files. So the app
-must know the API's absolute address: set `VITE_API_URL` to e.g.
-`https://products-api.onrender.com/api`. That's a real cross-origin request, which
-is why the backend sets CORS headers.
+**Production.** `dist/` is just static files served from another host, so set
+`VITE_API_URL` to e.g. `https://products-api.onrender.com/api`.
+
+Either way the request is cross-origin, which is why the backend sets CORS headers —
+its `CORS_ORIGIN` has to allow whatever origin the app is served from.
 
 Two things to remember:
 

@@ -3,16 +3,18 @@
 
 // Where the API lives.
 //
-//   Dev  — VITE_API_URL is unset, so BASE is the relative path '/api'. The browser
-//          sends the request to the Vite dev server (same origin), and Vite's proxy
-//          (see vite.config.js) forwards it to http://localhost:3000. No CORS needed.
+// The browser always calls the REST API directly — there is no Vite proxy in front
+// of it. Both environments therefore issue a real cross-origin request, which the
+// backend permits through its CORS headers (CORS_ORIGIN).
+//
+//   Dev  — VITE_API_URL is unset, so BASE falls back to the local API at
+//          http://localhost:3000/api.
 //
 //   Prod — VITE_API_URL is set at build time to the absolute base URL of the deployed
-//          API, e.g. https://products-api.onrender.com/api. That IS a cross-origin
-//          request, which is why the API sets CORS headers.
+//          API, e.g. https://products-api.onrender.com/api.
 //
 // Note the value already includes the /api suffix — this file never adds it.
-const BASE = import.meta.env.VITE_API_URL || '/api';
+const BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
 
 /**
  * Shared fetch helper: performs the request and normalizes errors.
@@ -30,7 +32,7 @@ async function request(path, options = {}) {
   });
 
   if (!res.ok) {
-    // The error body might be missing or not JSON (proxy down, HTML error page, …),
+    // The error body might be missing or not JSON (API down, HTML error page, …),
     // so parsing must never be allowed to mask the real failure.
     let body = null;
     try {
